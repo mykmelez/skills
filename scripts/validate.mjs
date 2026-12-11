@@ -9,6 +9,11 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const semverPattern = /^(\d+)\.(\d+)\.(\d+)$/;
 const skillNamePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Length limits from the Agent Skills specification (https://agentskills.io/specification).
+// Codex refuses to load a skill whose name exceeds 64 characters.
+const maxSkillNameLength = 64;
+const maxDescriptionLength = 1024;
+const maxCompatibilityLength = 500;
 const localLinkPattern = /\]\((?!https?:|#|mailto:)([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
 function readJson(relPath) {
@@ -44,12 +49,14 @@ function parseFrontmatter(text, relFile) {
     const key = line.slice(0, colon).trim();
     let value = line.slice(colon + 1).trim();
     if (value === ">" || value === ">-" || value === "|" || value === "|-") {
-      const folded = [];
-      while (i + 1 < lines.length && /^[ \t]+/.test(lines[i + 1])) {
+      // Block scalars may contain blank lines between paragraphs; keep reading until the
+      // next unindented line so the whole value is captured, not just its first paragraph.
+      const block = [];
+      while (i + 1 < lines.length && (/^[ \t]+/.test(lines[i + 1]) || !lines[i + 1].trim())) {
         i += 1;
-        folded.push(lines[i].trim());
+        block.push(lines[i].trim());
       }
-      value = folded.join(" ").trim();
+      value = block.join(value.startsWith("|") ? "\n" : " ").trim();
     } else {
       value = value.replace(/^["']|["']$/g, "");
     }
@@ -57,6 +64,17 @@ function parseFrontmatter(text, relFile) {
     fields.set(key, value);
   }
   return fields;
+}
+
+function checkFieldLength(fields, key, maxLength, relFile) {
+  const value = fields.get(key);
+  if (value === undefined) return;
+  // Agents see the value with whitespace collapsed, so measure it that way.
+  const length = [...value.split(/\s+/).join(" ").trim()].length;
+  assert.ok(
+    length <= maxLength,
+    `Frontmatter ${key} in ${relFile} is ${length} characters; the Agent Skills spec allows at most ${maxLength}`
+  );
 }
 
 function stripFencedCodeBlocks(markdown) {
@@ -170,6 +188,10 @@ for (const skillDirName of skillEntries) {
     (fields.get("description") ?? "").length > 0,
     `Empty frontmatter description in skills/${skillDirName}/SKILL.md`
   );
+  const relSkillFile = `skills/${skillDirName}/SKILL.md`;
+  checkFieldLength(fields, "name", maxSkillNameLength, relSkillFile);
+  checkFieldLength(fields, "description", maxDescriptionLength, relSkillFile);
+  checkFieldLength(fields, "compatibility", maxCompatibilityLength, relSkillFile);
   assert.equal(
     fields.get("license"),
     "MIT",
