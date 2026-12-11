@@ -111,6 +111,130 @@ function walkSkillDir(dir, inspectMarkdown = true) {
   }
 }
 
+const codexMetadataKeys = new Set(["interface", "dependencies", "policy"]);
+
+const unquoteYamlKey = (key) => (/^(["']).*\1$/.test(key) ? key.slice(1, -1) : key);
+
+// Splits one block-style YAML mapping line into its indentation, key and value. It
+// uses plain string scans rather than one large regular expression, so every line
+// is parsed in linear time. Returns null for lines that are not `key: value`.
+function splitYamlLine(line) {
+  let text = line.trimEnd();
+  const indent = text.length - text.trimStart().length;
+  text = text.slice(indent);
+  let itemIndent = 0;
+  if (text.startsWith("- ")) {
+    const item = text.slice(1).trimStart();
+    itemIndent = text.length - item.length;
+    text = item;
+  }
+  if (text.startsWith("#")) return null;
+  const colon = /^["']/.test(text) ? text.indexOf(text[0], 1) + 1 : text.search(/:(\s|$)/);
+  if (colon <= 0 || text[colon] !== ":" || /\S/.test(text[colon + 1] ?? " ")) return null;
+  const rest = text.slice(colon + 1);
+  // A `#` starts a comment only after whitespace; `false#x` is the string "false#x".
+  const comment = rest.search(/\s#/);
+  const value = (comment < 0 ? rest : rest.slice(0, comment)).trim();
+  return { indent, itemIndent, key: unquoteYamlKey(text.slice(0, colon)), value };
+}
+
+// Claude Code reads `disable-model-invocation` from SKILL.md, while Codex reads
+// `policy.allow_implicit_invocation` from agents/openai.yaml. Codex parses that file
+// with a typed schema and fails open: it skips the whole file on a YAML error (tab
+// indentation, a duplicate key, a value of the wrong type) and drops unknown keys, so
+// a slip silently re-enables implicit invocation.
+function readCodexImplicitInvocation(skillDir, skillDirName) {
+  const relFile = `skills/${skillDirName}/agents/openai.yaml`;
+  const fullPath = join(skillDir, "agents", "openai.yaml");
+  if (!existsSync(fullPath)) return undefined;
+
+  const seenKeys = new Set();
+  const parents = [];
+  let listItems = 0;
+  let allowImplicit;
+  const readAllowImplicit = (rawValue) => {
+    assert.ok(
+      rawValue === "true" || rawValue === "false",
+      `${relFile}: policy.allow_implicit_invocation must be unquoted true or false (got ${rawValue || "nothing"}); Codex ignores the whole file otherwise`
+    );
+    allowImplicit = rawValue === "true";
+  };
+  const addKey = (indent, key) => {
+    while (parents.length && parents.at(-1).indent >= indent) parents.pop();
+    const path = [...parents.map((parent) => parent.key), key].join(".");
+    assert.ok(!seenKeys.has(path), `${relFile}: duplicate key ${path}; Codex ignores the whole file`);
+    seenKeys.add(path);
+    parents.push({ indent, key });
+    return path;
+  };
+
+  let blockScalarIndent = -1;
+  for (const line of readFileSync(fullPath, "utf8").split(/\r?\n/)) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const lineIndent = line.length - line.trimStart().length;
+    // Lines inside a `|` or `>` block scalar are text, not keys.
+    if (blockScalarIndent >= 0 && lineIndent > blockScalarIndent) continue;
+    blockScalarIndent = -1;
+    assert.ok(
+      !/^ *\t/.test(line),
+      `${relFile}: tab indentation is not valid YAML; Codex ignores the whole file`
+    );
+    const mapping = splitYamlLine(line);
+    if (!mapping) continue;
+    let { indent } = mapping;
+    if (mapping.itemIndent) {
+      // Each sequence item is its own mapping, so its keys may repeat across items.
+      addKey(indent, `[${listItems++}]`);
+      indent += mapping.itemIndent;
+    }
+    const path = addKey(indent, mapping.key);
+    if (/^[|>][-+0-9]*$/.test(mapping.value)) blockScalarIndent = indent;
+    if (indent === 0) {
+      assert.ok(
+        codexMetadataKeys.has(path),
+        `Unknown top-level key ${JSON.stringify(path)} in ${relFile}; Codex ignores it (expected ${[...codexMetadataKeys].join(", ")})`
+      );
+    }
+    if (path === "policy.allow_implicit_invocation") readAllowImplicit(mapping.value);
+    // Flow style, e.g. `policy: { allow_implicit_invocation: false }`.
+    const flowMapping = path === "policy" && /^\{(.*)\}$/.exec(mapping.value);
+    if (flowMapping) {
+      for (const flowEntry of flowMapping[1].split(",")) {
+        const [flowKey, ...rest] = flowEntry.split(":");
+        if (!flowKey.trim()) continue;
+        const flowPath = `policy.${unquoteYamlKey(flowKey.trim())}`;
+        assert.ok(!seenKeys.has(flowPath), `${relFile}: duplicate key ${flowPath}; Codex ignores the whole file`);
+        seenKeys.add(flowPath);
+        if (flowPath === "policy.allow_implicit_invocation") readAllowImplicit(rest.join(":").trim());
+      }
+    }
+  }
+  return allowImplicit;
+}
+
+function checkInvocationPolicyParity(skillDir, skillDirName, fields) {
+  const disableModelInvocation = fields.get("disable-model-invocation");
+  assert.ok(
+    disableModelInvocation === undefined || ["true", "false"].includes(disableModelInvocation),
+    `skills/${skillDirName}/SKILL.md: disable-model-invocation must be true or false`
+  );
+  const explicitOnly = disableModelInvocation === "true";
+  const codexAllowImplicit = readCodexImplicitInvocation(skillDir, skillDirName);
+  if (explicitOnly) {
+    assert.equal(
+      codexAllowImplicit,
+      false,
+      `skills/${skillDirName}/SKILL.md sets disable-model-invocation: true, so skills/${skillDirName}/agents/openai.yaml must set policy.allow_implicit_invocation: false to keep the skill explicit-only in Codex`
+    );
+  } else {
+    assert.notEqual(
+      codexAllowImplicit,
+      false,
+      `skills/${skillDirName}/agents/openai.yaml sets policy.allow_implicit_invocation: false, so skills/${skillDirName}/SKILL.md must set disable-model-invocation: true to keep the skill explicit-only in Claude Code`
+    );
+  }
+}
+
 const rootLicensePath = join(root, "LICENSE");
 assert.ok(existsSync(rootLicensePath), "Missing LICENSE at repository root");
 const rootLicense = readFileSync(rootLicensePath, "utf8");
@@ -198,6 +322,7 @@ for (const skillDirName of skillEntries) {
     `skills/${skillDirName}/SKILL.md must declare license: MIT in frontmatter`
   );
 
+  checkInvocationPolicyParity(skillDir, skillDirName, fields);
   walkSkillDir(skillDir);
 }
 
