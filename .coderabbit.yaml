@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: quiet
+  high_level_summary: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  poem: false
+  in_progress_fortune: false
+  suggested_labels: false
+  suggested_reviewers: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+  path_instructions:
+    - path: "skills/**"
+      instructions: >-
+        Verify portability across repositories, issue trackers, and harnesses (Claude Code, Codex,
+        Antigravity CLI), positive principle-based phrasing rather than transcript-overfit rules,
+        explicit-only invocation parity between SKILL.md and agents/openai.yaml, and matching
+        version bumps in both .claude-plugin/plugin.json and .antigravity-plugin/plugin.json.
+    - path: "scripts/**"
+      instructions: >-
+        Focus on validation accuracy, edge cases in frontmatter/manifest/YAML parsing, security,
+        and end-to-end test coverage in scripts/*.test.mjs.
+    - path: ".github/workflows/**"
+      instructions: >-
+        Check GitHub Actions security for public fork PRs (least-privilege permissions, no unsafe
+        pull_request_target checkouts of untrusted code, and no secret exposure to forks).
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
