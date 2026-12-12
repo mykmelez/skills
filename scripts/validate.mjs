@@ -37,16 +37,16 @@ function compareSemver(a, b) {
 }
 
 function parseYamlMapping(source, relFile, { allowEmpty = false } = {}) {
-  const doc = parseDocument(source, { strict: true, uniqueKeys: true });
+  const doc = parseDocument(source, { strict: true, uniqueKeys: true, schema: "core" });
   assert.ok(
     doc.errors.length === 0,
     `Invalid YAML in ${relFile}:\n${doc.errors.map((error) => error.message).join("\n")}`
   );
-  const value = doc.toJS({ mapAsMap: true });
-  if (value === null || value === undefined) {
+  if (doc.contents === null) {
     if (allowEmpty) return null;
     assert.fail(`Empty YAML mapping in ${relFile}`);
   }
+  const value = doc.toJS({ mapAsMap: true });
   assert.ok(value instanceof Map, `Expected a YAML mapping at top level in ${relFile}`);
   return value;
 }
@@ -129,8 +129,8 @@ function readCodexImplicitInvocation(skillDir, skillDirName) {
     );
   }
 
+  if (!data.has("policy")) return undefined;
   const policy = data.get("policy");
-  if (policy === undefined || policy === null) return undefined;
   assert.ok(policy instanceof Map, `${relFile}: policy must be a YAML mapping`);
 
   if (!policy.has("allow_implicit_invocation")) return undefined;

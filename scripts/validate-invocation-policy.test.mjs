@@ -180,3 +180,27 @@ test("a non-mapping top-level agents/openai.yaml fails", () => {
   const result = validateCopy(({ edit }) => edit(crossReviewYaml, () => "- unexpected-list\n"));
   assertFails(result, /Expected a YAML mapping at top level in skills\/cross-review\/agents\/openai\.yaml/);
 });
+
+test("a YAML 1.1 directive does not turn `no` into boolean false", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(tackleYaml, () => "%YAML 1.1\n---\npolicy: { allow_implicit_invocation: no }\n")
+  );
+  assertFails(result, /must be unquoted true or false \(got "no"\)/);
+});
+
+test("an empty comments-only agents/openai.yaml is accepted for an implicit skill", () => {
+  const result = validateCopy(({ edit }) => edit(crossReviewYaml, () => "# empty\n"));
+  assert.equal(result.status, 0, result.output);
+});
+
+test("a literal null root in agents/openai.yaml fails", () => {
+  const result = validateCopy(({ edit }) => edit(crossReviewYaml, () => "null\n"));
+  assertFails(result, /Expected a YAML mapping at top level in skills\/cross-review\/agents\/openai\.yaml/);
+});
+
+test("a present null or empty policy value in agents/openai.yaml fails", () => {
+  for (const snippet of ["policy: null\n", "policy:\n"]) {
+    const result = validateCopy(({ edit }) => edit(crossReviewYaml, (text) => `${text}${snippet}`));
+    assertFails(result, /policy must be a YAML mapping/);
+  }
+});
