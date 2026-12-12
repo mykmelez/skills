@@ -84,28 +84,28 @@ test("tab indentation fails because Codex ignores the whole file", () => {
   const result = validateCopy(({ edit }) =>
     edit(tackleYaml, (text) => text.replace(/\n\s+allow_implicit_invocation/, "\n\tallow_implicit_invocation"))
   );
-  assertFails(result, /tab indentation is not valid YAML/);
+  assertFails(result, /Invalid YAML in skills\/tackle\/agents\/openai\.yaml[\s\S]*Tabs are not allowed as indentation/);
 });
 
 test("a duplicate key fails because Codex ignores the whole file", () => {
   const result = validateCopy(({ edit }) =>
     edit(tackleYaml, (text) => `${text}  allow_implicit_invocation: false\n`)
   );
-  assertFails(result, /duplicate key policy\.allow_implicit_invocation/);
+  assertFails(result, /Invalid YAML in skills\/tackle\/agents\/openai\.yaml[\s\S]*Map keys must be unique[\s\S]*allow_implicit_invocation/);
 });
 
 test("a duplicate nested key fails because Codex ignores the whole file", () => {
   const result = validateCopy(({ edit }) =>
     edit(tackleYaml, (text) => text.replace("interface:\n", 'interface:\n  display_name: "Tackle"\n'))
   );
-  assertFails(result, /duplicate key interface\.display_name/);
+  assertFails(result, /Invalid YAML in skills\/tackle\/agents\/openai\.yaml[\s\S]*Map keys must be unique[\s\S]*display_name/);
 });
 
 test("a # without a space before it is part of the value, not a comment", () => {
   const result = validateCopy(({ edit }) =>
     edit(tackleYaml, (text) => text.replace("allow_implicit_invocation: false", "allow_implicit_invocation: false#x"))
   );
-  assertFails(result, /must be unquoted true or false \(got false#x\)/);
+  assertFails(result, /must be unquoted true or false \(got "false#x"\)/);
 });
 
 test("a misspelled top-level key fails because Codex ignores it", () => {
@@ -137,4 +137,46 @@ test("a flow-style Codex policy without the Claude Code flag fails", () => {
     edit(crossReviewYaml, (text) => `${text}policy: { allow_implicit_invocation: false }\n`)
   );
   assertFails(result, /explicit-only in Claude Code/);
+});
+
+test("a multi-line flow-style policy is parsed like block style", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(tackleYaml, (text) =>
+      text.replace(
+        /policy:\n\s+allow_implicit_invocation: false/,
+        "policy: {\n  allow_implicit_invocation: false,\n}"
+      )
+    )
+  );
+  assert.equal(result.status, 0, result.output);
+});
+
+test("YAML anchors and aliases in agents/openai.yaml are resolved", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(tackleYaml, (text) =>
+      text
+        .replace('display_name: "Tackle"', 'display_name: &name "Tackle"')
+        .replace(/short_description: .*/, "short_description: *name")
+    )
+  );
+  assert.equal(result.status, 0, result.output);
+});
+
+test("a quoted disable-model-invocation in SKILL.md fails", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(tackleSkill, (text) => text.replace("disable-model-invocation: true", 'disable-model-invocation: "true"'))
+  );
+  assertFails(result, /disable-model-invocation must be unquoted true or false/);
+});
+
+test("a non-mapping policy value in agents/openai.yaml fails", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(tackleYaml, (text) => text.replace(/policy:\n\s+allow_implicit_invocation: false/, "policy: false"))
+  );
+  assertFails(result, /policy must be a YAML mapping/);
+});
+
+test("a non-mapping top-level agents/openai.yaml fails", () => {
+  const result = validateCopy(({ edit }) => edit(crossReviewYaml, () => "- unexpected-list\n"));
+  assertFails(result, /Expected a YAML mapping at top level in skills\/cross-review\/agents\/openai\.yaml/);
 });

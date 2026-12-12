@@ -1,11 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const gitDir = join(repoRoot, ".git");
+const nodeModulesDir = join(repoRoot, "node_modules");
 
 // Runs scripts/validate.mjs against a throwaway copy of this repository after
 // `mutate` changes the copy, so each case exercises the real validator end to end.
@@ -15,8 +16,15 @@ export function validateCopy(mutate = () => {}) {
   try {
     cpSync(repoRoot, copy, {
       recursive: true,
-      filter: (src) => src !== gitDir && !src.startsWith(gitDir + sep),
+      filter: (src) =>
+        src !== gitDir &&
+        !src.startsWith(gitDir + sep) &&
+        src !== nodeModulesDir &&
+        !src.startsWith(nodeModulesDir + sep),
     });
+    if (existsSync(nodeModulesDir)) {
+      symlinkSync(nodeModulesDir, join(copy, "node_modules"), "junction");
+    }
     mutate({
       root: copy,
       edit(relPath, transform) {
