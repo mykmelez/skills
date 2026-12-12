@@ -19,6 +19,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+          cache: "npm"
+
+      - name: Install dev dependencies
+        run: npm ci
 
       - name: Validate skills and plugin manifests
         env:

@@ -50,3 +50,40 @@ test("a compatibility note over 500 characters fails", () => {
   );
   assertFails(result, /Frontmatter compatibility in skills\/cross-review\/SKILL\.md is 600 characters/);
 });
+
+test("a multi-line quoted description over 1024 characters fails", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(crossReviewSkill, (text) =>
+      text.replace(
+        /description: >-[\s\S]*?(?=\nlicense:)/,
+        `description: "First line\n  ${"x".repeat(1050)}"`
+      )
+    )
+  );
+  assertFails(result, /Frontmatter description in skills\/cross-review\/SKILL\.md is \d+ characters; the Agent Skills spec allows at most 1024/);
+});
+
+test("a folded description with an explicit indentation indicator is read in full", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(crossReviewSkill, (text) =>
+      text
+        .replace("description: >-", "description: >2+")
+        .replace(lastDescriptionLine, `${lastDescriptionLine}\n\n  ${"x".repeat(1100)}`)
+    )
+  );
+  assertFails(result, /Frontmatter description in skills\/cross-review\/SKILL\.md is \d+ characters/);
+});
+
+test("invalid YAML syntax in SKILL.md frontmatter fails", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(crossReviewSkill, (text) => text.replace("license: MIT", "license: MIT\n\tinvalid: true"))
+  );
+  assertFails(result, /Invalid YAML in skills\/cross-review\/SKILL\.md[\s\S]*Tabs are not allowed as indentation/);
+});
+
+test("a non-string frontmatter compatibility value fails", () => {
+  const result = validateCopy(({ edit }) =>
+    edit(crossReviewSkill, (text) => text.replace("license: MIT", "license: MIT\ncompatibility: 500"))
+  );
+  assertFails(result, /Frontmatter compatibility in skills\/cross-review\/SKILL\.md must be a string/);
+});
