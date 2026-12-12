@@ -86,11 +86,10 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
 
 ## 3. Verify feedback, ship fixes, reply, and resolve threads
 
-1. **Verify every comment against current code (reachability + YAGNI):**
-   - Read the referenced file, callers, and surrounding invariants (following moved code if `isOutdated` is `true` — outdated position does not automatically mean the bug is gone).
-   - **Implement** reachable defects, correctness/security/regression bugs, repo-standard violations, and test requests covering realistic user-visible regressions.
-   - **Decline with code evidence** (`Not applicable: <cite blocking invariant, type/caller check, or YAGNI rationale>`) when an existing check already blocks the claimed failure or the suggestion guards against nonexistent callers/inputs.
-   - **Pause for the human** when feedback conflicts, expands product scope, changes user-visible behavior ambiguously, or requests a destructive/shared-infra action.
+1. **Apply the [Step 5 review criteria](../SKILL.md#5-ship-to-merge-ready) to every comment.**
+   - Follow moved code even when GitHub marks a thread `isOutdated`. Check whether the failure still occurs and assess the proposed remedy separately.
+   - Fix material defects and repo-standard violations regardless of approval status. When Step 5 warrants declining an advisory safeguard, reply with the tradeoff and resolve the thread.
+   - Keep disputed blockers open while seeking agreement. Pause for the human when feedback requires a product or scope decision, a destructive action or a shared-infrastructure change.
 
 2. **Verify and review locally before pushing fixes:**
    - Commit verified fixes as new descriptive commits (never `--amend` or `--force`).
@@ -108,7 +107,7 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
        -F in_reply_to="$COMMENT_DATABASE_ID"
      rm -f "$REPLY_FILE"
      ```
-     *(Use `Not applicable: <code evidence>` when declining.)*
+     When declining, cite what rules out the failure or, if it can happen, explain the remaining impact and what the proposed change would make worse.
    - **Top-level PR comment reply:** write to `"$REPLY_FILE"` and run `gh pr comment <num> --body-file "$REPLY_FILE"`.
    - **Resolve each settled inline review thread via GraphQL** *after* posting the reply (never silently resolve without replying, and never call the review-dismissal API without explicit human approval):
      ```bash

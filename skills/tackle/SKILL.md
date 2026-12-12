@@ -237,17 +237,25 @@ settled:
   by an installed skill. When working without a tracker ticket, proceed without creating a
   placeholder issue unless repository instructions require one.
 
-During PR shepherding passes:
+During each review pass, use the scope-anchor plan and any repo review guidance (`REVIEW.md` or
+companion skills).
 
-- Use your scope-anchor plan as the **scope anchor**: reply to out-of-scope suggestions without
-  building them, honor in-scope fixes, and apply the Step 4.5 design check if review feedback
-  exposes repeated interaction bugs rather than patching symptoms piecemeal.
-- Apply a strict **reachability and YAGNI bar** to both code and **reviewer-requested tests**
-  (following any companion review skills or repo `REVIEW.md` when present): address human comments,
-  severe blast-radius risks, reachable defects, and test requests that catch a realistic uncovered
-  user-visible regression; decline disproved premises, invariant-blocked sequences, low-probability
-  bot hypotheticals, and brittle tests that only pin prompt/doc wording, unreachable branches, or
-  internal call wiring already covered by a behavioral test (citing that test in the reply).
+- **Verify the finding.** Check every human and bot comment against current callers, safeguards
+  and tests. Reply to out-of-scope or disproved claims with the evidence. Distinguish merge
+  blockers from advisory suggestions, including those on an approved review.
+- **Weigh the remedy separately.** For a reachable failure, compare how often it happens, who
+  it affects and how users recover with and without the change. Consider new failure modes and
+  the cumulative cost of persistent state and coordination across rounds. Apply Step 4.5 when
+  repeated findings point to a design problem.
+- **Fix material defects** even when raised as suggestions. If the proposed remedy makes recovery
+  worse, find a better fix for the underlying regression, security risk or broken requirement.
+  Add requested tests that catch realistic uncovered regressions. Cite existing coverage when
+  declining redundant tests and favor behavior over wording or internal wiring.
+- **Decline disproportionate safeguards.** If current behavior meets the requirements and the
+  safeguard would cause greater harm or add more complexity than the benefit warrants, keep the
+  current behavior. Acknowledge the failure and explain why the remaining risk is acceptable.
+  Settle advisory comments on that basis. Seek agreement on disputed blockers and pause for
+  genuine product or risk decisions.
 - When the base branch advances and creates merge conflicts, verify new upstream commits haven't
   superseded this PR (pausing if so); otherwise merge `origin/<default-branch>` in, resolve
   conflicts, re-run proportional checks (syncing dependencies first if lockfiles/manifests
