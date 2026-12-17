@@ -89,7 +89,7 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
 1. **Apply the [Step 5 review criteria](../SKILL.md#5-ship-to-merge-ready) to every comment.**
    - Follow moved code even when GitHub marks a thread `isOutdated`. Check whether the failure still occurs and assess the proposed remedy separately.
    - Fix material defects and repo-standard violations regardless of approval status. When Step 5 warrants declining an advisory safeguard, reply with the tradeoff and resolve the thread.
-   - Keep disputed blockers open while seeking agreement. Pause for the human when feedback requires a product or scope decision, a destructive action or a shared-infrastructure change.
+   - Apply the same evidence standard to blocking bot findings. Keep unresolved findings open and respect the skill's boundaries for scope, destructive actions and shared infrastructure.
 
 2. **Verify and review locally before pushing fixes:**
    - Commit verified fixes as new descriptive commits (never `--amend` or `--force`).
@@ -109,7 +109,7 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
      ```
      When declining, cite what rules out the failure or, if it can happen, explain the remaining impact and what the proposed change would make worse.
    - **Top-level PR comment reply:** write to `"$REPLY_FILE"` and run `gh pr comment <num> --body-file "$REPLY_FILE"`.
-   - **Resolve each settled inline review thread via GraphQL** *after* posting the reply (never silently resolve without replying, and never call the review-dismissal API without explicit human approval):
+   - **Resolve each settled inline review thread via GraphQL** *after* posting the reply:
      ```bash
      gh api graphql -F threadId="$THREAD_NODE_ID" -f query='
        mutation($threadId: ID!) {
@@ -118,7 +118,13 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
          }
        }'
      ```
-     Resolving threads satisfies GitHub's conversation-resolution requirement, and in repositories with an automated review reconciler (or when a fix push triggers a fresh bot review) it also clears automated `CHANGES_REQUESTED` reviews on the next pass. On standard GitHub repositories without a review reconciler, resolving threads does not by itself flip a formal `CHANGES_REQUESTED` review state — if `reviewDecision` remains `"CHANGES_REQUESTED"` after every thread from that review is replied to and resolved on `headRefOid` (and any re-review check has finished), request re-review once when appropriate (`gh pr edit <num> --add-reviewer <login>`) or hand off cleanly noting that the formal review awaits reviewer re-approval or human dismissal rather than polling endlessly.
+
+4. **Check formal change requests separately.** Resolving a thread can leave a `CHANGES_REQUESTED` review in force.
+   - Refresh the PR head, reviews and checks. Restart the pass if the head changed. Let any queued or running review from the same reviewer finish and check again.
+   - For each remaining blocking review, verify the reviewer identity from trusted account and workflow data. Apply the [user's dismissal permissions](../SKILL.md#standing-authorization-boundaries-and-communication). Treat uncertain authorship as a reason to ask.
+   - For an authorized bot review, verify that every blocking finding is fixed on the remote head or declined with evidence. Each needs a posted reply, including a top-level reply for findings outside inline threads. A deferred finding, unpushed fix or failed reply leaves the review open.
+   - Once those conditions hold and no new round from that reviewer is pending, dismiss that specific bot review without another prompt. Send `PUT /repos/{owner}/{repo}/pulls/{number}/reviews/{review_id}/dismissals` with a factual `message` explaining the decision and `event=DISMISS`. Verify the review is `DISMISSED` and refresh PR state.
+   - If a settled review still blocks merging and you lack authority to dismiss it, request re-review once when authorized or report who needs to act.
 
 ---
 
@@ -126,8 +132,9 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
 
 - **Wait cleanly between passes:** Use your agent harness's native one-shot timer or scheduler (`schedule` in Antigravity, `/loop` or `CronCreate` in Claude Code) or a bounded tracked wait (`gh pr checks <num> --watch` or a 60–180s backoff interval) rather than tight `sleep` loops — always invoke the timer or wait tool in the same turn rather than only stating in prose that you will check back. Cancel any active timers or recurring schedules before returning your final report.
 - **Three-attempt blocker cap:** If the same CI failure, permission block, or review gate makes no progress after three attempts, stop looping and report the exact blocker plus the human action needed to unblock it.
+- **Waiting for approval:** When only a required approval or a review you cannot dismiss remains, report the outstanding decision and stop.
 - **Merge-ready completion criterion:** Exit the loop and proceed to the final five-part report only after one complete pass on the **current** `headRefOid` confirms:
   1. `state` is `"OPEN"` and `isDraft` is `false`,
-  2. `mergeable` is `"MERGEABLE"` and `mergeStateStatus` has no merge-blocking check failure or conflict (if `reviewDecision` remains `"REVIEW_REQUIRED"`, or remains `"CHANGES_REQUESTED"` solely from a formal review whose threads are all replied to and resolved on `headRefOid` after any applicable re-review pass, exit cleanly and note in the report that human approval or review dismissal is required to merge),
+  2. `mergeable` is `"MERGEABLE"` and `mergeStateStatus` has no merge-blocking check failure or conflict and `reviewDecision` is neither `"REVIEW_REQUIRED"` nor `"CHANGES_REQUESTED"`,
   3. every required check in `statusCheckRollup` passed on `headRefOid`, and
   4. every review and inline comment thread has been verified and settled on `headRefOid` (addressed in code or replied to with code evidence, and resolved).
