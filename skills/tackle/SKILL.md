@@ -22,6 +22,11 @@ issues when needed, run isolated dev/test/eval checks, push the feature branch, 
 push verified review-fix commits until the PR is merge-ready — proceeding without a tracker ticket
 when none was supplied (unless repository instructions explicitly require every PR to have one).
 
+Invoking `tackle` requests autonomous PR monitoring. Honor any explicit standing permission from
+the user to dismiss settled bot reviews within its stated scope. Invoking the skill alone grants
+no dismissal permission. Keep human reviews in place unless the user explicitly agrees to dismiss
+that particular review. Follow any stricter repository rules.
+
 Advance continuously without confirmation checkpoints (proceed directly past task restatements,
 worktree setup, pushing, and PR creation). Pause for human input **only** when:
 
@@ -38,6 +43,8 @@ worktree setup, pushing, and PR creation). Pause for human input **only** when:
 - **External blocker or shared-infrastructure write:** missing credentials or permissions, broken
   external infrastructure, or a change to shared staging/production state prevents proceeding
   safely (ask rather than settling for a degraded workaround or mutating shared state unapproved).
+- **Review decisions:** ask when the evidence leaves you unsure how to handle a finding or when
+  a remaining blocker requires permission you lack.
 - **Hard boundary stops:** stop at the merge gate (leave merging to the human), and when a tracker
   issue is linked, wait for chat approval before closing, canceling, or posting a final conclusion
   to the tracker on a no-code-change outcome.
@@ -254,8 +261,10 @@ companion skills).
 - **Decline disproportionate safeguards.** If current behavior meets the requirements and the
   safeguard would cause greater harm or add more complexity than the benefit warrants, keep the
   current behavior. Acknowledge the failure and explain why the remaining risk is acceptable.
-  Settle advisory comments on that basis. Seek agreement on disputed blockers and pause for
-  genuine product or risk decisions.
+- **Settle bot findings, including blockers,** when the evidence supports a confident decision
+  within scope. Keep unresolved findings open. Follow the repository's review workflow or the
+  [standalone dismissal procedure](references/github-pr-workflow.md#3-verify-feedback-ship-fixes-reply-and-resolve-threads)
+  when the repository has none.
 - When the base branch advances and creates merge conflicts, verify new upstream commits haven't
   superseded this PR (pausing if so); otherwise merge `origin/<default-branch>` in, resolve
   conflicts, re-run proportional checks (syncing dependencies first if lockfiles/manifests
