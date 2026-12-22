@@ -2,7 +2,7 @@
 name: tackle
 description: >-
   Take any issue, error alert, chat thread, design link, spec, or task description end-to-end from
-  skeptical context intake through an isolated worktree, verified implementation, pull request, and
+  skeptical context intake through a feature branch, verified implementation, pull request, and
   CI/review shepherding to merge-ready (or a verified findings report when no code change is
   warranted).
 license: MIT
@@ -16,9 +16,9 @@ request — or to a verified no-code-change report when code changes are unwarra
 
 ## Standing authorization, boundaries, and communication
 
-Invoking `tackle` grants standing authorization for this task to create or reuse an isolated
-worktree/branch, mark any linked tracker issue `In Progress`, file focused child or follow-up
-issues when needed, run isolated dev/test/eval checks, push the feature branch, open the PR, and
+Invoking `tackle` grants standing authorization for this task to create or reuse a feature branch
+and, when appropriate, a linked worktree. You may mark a linked issue `In Progress`, file focused
+child or follow-up issues, run isolated dev/test/eval checks, push the branch, open the PR, and
 push verified review-fix commits until the PR is merge-ready — proceeding without a tracker ticket
 when none was supplied (unless repository instructions explicitly require every PR to have one).
 
@@ -28,7 +28,7 @@ no dismissal permission. Keep human reviews in place unless the user explicitly 
 that particular review. Follow any stricter repository rules.
 
 Advance continuously without confirmation checkpoints (proceed directly past task restatements,
-worktree setup, pushing, and PR creation). Pause for human input **only** when:
+workspace setup, pushing, and PR creation). Pause for human input **only** when:
 
 - **Product, scope, or high-regret architectural fork:** ask only when reasonable options differ in
   user experience, product scope, or risk — never ask whether to ship a regression versus doing more
@@ -43,6 +43,8 @@ worktree setup, pushing, and PR creation). Pause for human input **only** when:
 - **External blocker or shared-infrastructure write:** missing credentials or permissions, broken
   external infrastructure, or a change to shared staging/production state prevents proceeding
   safely (ask rather than settling for a degraded workaround or mutating shared state unapproved).
+- **Workspace conflict:** ask when no permitted setup protects existing work or when task
+  ownership is unclear (Step 2).
 - **Review decisions:** ask when the evidence leaves you unsure how to handle a finding or when
   a remaining blocker requires permission you lack.
 - **Hard boundary stops:** stop at the merge gate (leave merging to the human), and when a tracker
@@ -98,25 +100,35 @@ rather than code, stop before branch/PR work. Present a concise plain-English re
 verified cause, and — when a tracker issue is linked — the recommended tracker update, waiting for
 approval before mutating or closing the ticket).
 
-## 2. Silent workspace alignment
+## 2. Choose the workspace
 
-Once code changes are in scope:
+Once a change is warranted, follow user and repository workspace instructions. A worktree
+requirement applies even in a clean primary checkout. Honor a single-checkout policy too.
+Resolve conflicting requirements before changing state.
 
-1. Coin a short slug (`<ticket-id>` or `<ticket-id>-<1-3-keywords>` when a tracker issue ID exists,
-   or `<1-3-keywords>` when working from non-ticket context) and inspect `pwd`, `git status`, and
-   `git worktree list` (resolving the repository's default branch, typically `origin/main`):
-   - Reuse an existing secondary worktree matching the ticket ID or task slug if one exists.
-   - Inside an existing secondary worktree (`git rev-parse --git-dir` differs from
-     `git rev-parse --git-common-dir`) still on the default branch or a detached ref, fetch
-     `origin/<default-branch>` and create `<user>/<short-slug>` (or the repo's documented branch
-     format, avoiding overly long tracker-generated branch names) from `origin/<default-branch>`
-     with `--no-track`.
-   - From the main checkout with no matching secondary worktree, create an isolated worktree using
-     `<short-slug>`: use the repo's documented worktree script when present (honoring its prefix
-     rules in `AGENTS.md`), `EnterWorktree` in Claude Code when appropriate, or `git worktree add`,
-     and run all subsequent edits and commands inside that worktree.
-2. Run any worktree setup, dependency sync, or provisioning readiness check documented in the
-   repository's instructions before starting dev servers, cloud-backed checks, or browser work.
+1. **Find the task.** Inspect `pwd`, `git status`, branches, `git worktree list` and existing PRs.
+   Confirm the target base, ownership and whether another session is using the checkout.
+   For new branches, follow repository naming rules or use `<user>/<short-slug>` with
+   a ticket ID or a few words.
+   - **Reuse** a permitted checkout dedicated to this task, including the current feature
+     branch or a matching linked worktree. Preserve existing task commits. For an open PR,
+     fetch its head, fast-forward if behind and pause on divergence. Start fresh from the
+     base for new work after a merge.
+   - **Default to the current checkout** when clean and available, including a worktree
+     already allocated for this task. Switch to the existing task branch or create a feature
+     branch from the freshly fetched base (normally `origin/main`, with `--no-track`).
+   - **Use a separate worktree** when requested, required or needed to protect other work.
+     Even a clean checkout is occupied if another session is using it, its branch has
+     unfinished work for a different task, or its detached HEAD contains commits on no
+     branch. Prefer the repository's creation script or hook, otherwise `git worktree add`.
+     Use the existing task branch if available, or branch from the freshly fetched base.
+   - Protect staged, unstaged and untracked work. Never silently stash, discard or include
+     unrelated changes. Pause and explain the conflict if the task branch is busy or holds
+     unrelated changes, or if no permitted setup is safe. Avoid duplicate branches.
+2. **Verify the selected directory and feature branch** before editing, committing or pushing.
+   Work there throughout. If the branch changes unexpectedly, reassess before acting. Apply
+   the repository's setup, dependency sync and provisioning checks for that workspace before
+   dev servers, cloud checks or browser work.
 3. When a tracker issue is linked and still unstarted (e.g., `Triage`, `Backlog`, `Todo`, `Ready`),
    move it to `In Progress`.
 
