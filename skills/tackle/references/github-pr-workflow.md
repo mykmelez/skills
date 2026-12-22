@@ -21,13 +21,13 @@ Execute this workflow in Step 5 of `tackle` for pull request creation, feedback 
    Count only matches for the intended head repository and branch.
    - **One match:** Reuse that PR number and URL; do not open a duplicate.
    - **Multiple matches:** Pause and ask the human which PR to use.
-   - **Zero matches:** Write the PR body (`## Summary`, `## Test plan`, and — when resolving a tracker issue or error-tracker alert — a closing footer such as `Fixes #<num>` or `Fixes: <ID>` per repo convention, omitting the footer when there is no issue/error ID) to a temp file, create the PR once, and remove the temp file:
+   - **Zero matches:** Write the PR body (`## Summary`, `## Test plan`, and — when resolving a tracker issue or error-tracker alert — a closing footer such as `Fixes #<num>` or `Fixes: <ID>` per repo convention, omitting the footer when there is no issue/error ID) to a temp file, create the PR once, and remove the temp file. Write the `## Summary` in plain language for a reader who has not seen the diff — state what was broken or needed, why, and what changed in product and system terms, unpack stacked noun phrases, use one consistent name per concept, and omit internal symbol dumps (explaining any file or symbol you keep in plain words):
      ```bash
      BODY_FILE="$(mktemp)"
      cat <<'EOF' > "$BODY_FILE"
      ## Summary
 
-     - <what changed and why>
+     - <what was broken or needed, why, and what changed in plain language>
 
      ## Test plan
 

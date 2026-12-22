@@ -55,8 +55,9 @@ workspace setup, pushing, and PR creation). Pause for human input **only** when:
 reports): write for a teammate who has not read the ticket/thread or inspected the code. Introduce
 every ticket, PR, product surface, or background job in a few plain words before naming an ID or
 path, pair distinct product modes or engines with a brief plain gloss rather than vague substitutes
-like "the default mode," and explain behavior in short cause-and-effect sentences — naming internal
-code symbols, tables, or flags only when a human decision turns on them.
+like "the default mode," and explain behavior in short cause-and-effect sentences. Unpack stacked
+noun phrases, use one consistent name for each concept rather than cycling synonyms, and name
+internal code symbols, tables, or flags only when a human decision turns on them.
 
 ## 1. Exhaustive intake
 
@@ -241,7 +242,11 @@ preserve its review history. Create a concise plan if missing:
 7. **Commit cleanly:** follow any available commit skill (such as `git-commit`) or the repo's commit
    and trailer conventions in `AGENTS.md` / `CLAUDE.md` (including any error-tracker trailer
    formatting rules, omitting ticket prefixes when there is no ticket, and never amending or
-   force-pushing pushed commits without explicit authorization).
+   force-pushing pushed commits without explicit authorization). Write commit bodies in plain
+   language for a reader who has not seen the diff: open briefly with what was broken or needed
+   and why, describe what changed in product and system terms, unpack stacked noun phrases, keep
+   one consistent name per concept, and omit internal file or symbol names unless a future reader
+   needs them (explaining any name you keep in plain words).
 
 ## 5. Ship to merge-ready
 
