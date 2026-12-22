@@ -132,7 +132,7 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, re
 
 - **Wait cleanly between passes:** Use your agent harness's native one-shot timer or scheduler (`schedule` in Antigravity, `/loop` or `CronCreate` in Claude Code) or a bounded tracked wait (`gh pr checks <num> --watch` or a 60–180s backoff interval) rather than tight `sleep` loops — always invoke the timer or wait tool in the same turn rather than only stating in prose that you will check back. Cancel any active timers or recurring schedules before returning your final report.
 - **Three-attempt blocker cap:** If the same CI failure, permission block, or review gate makes no progress after three attempts, stop looping and report the exact blocker plus the human action needed to unblock it.
-- **Waiting for approval:** When only a required approval or a review you cannot dismiss remains, run the Step 5 handoff checks first. Report any deployment blocker along with the outstanding decision and stop.
+- **Waiting for approval:** When only a required approval or a review you cannot dismiss remains, run the Step 5 handoff checks first. Summarize what changed, verification results, any deployment blockers and the outstanding decision, then stop.
 - **Merge-ready completion criterion:** A merge recommendation requires both the Step 5 handoff checks and a complete pass on the **current** `headRefOid` confirming:
   1. `state` is `"OPEN"` and `isDraft` is `false`,
   2. `mergeable` is `"MERGEABLE"` and `mergeStateStatus` has no merge-blocking check failure or conflict and `reviewDecision` is neither `"REVIEW_REQUIRED"` nor `"CHANGES_REQUESTED"`,
