@@ -154,13 +154,13 @@ Design for the root cause before editing production files:
   (3) bounds growing queries/lists and fences/idempotently retries async external effects, and
   (4) enforces write-access checks and revalidates persisted state on the server.
 
-Write a concise **git-untracked scope-anchor plan** before editing production files:
+Before editing, locate and read the **untracked plan** for this task and branch. On resume,
+preserve its review history. Create a concise plan if missing:
 
-- Write to a committed spec path only when the user or ticket explicitly requests one. Otherwise
-  keep the plan untracked: use `.context/<short-slug>-plan.md` when `.context/` is gitignored
-  (`git check-ignore -q .context/`), or `"$(git rev-parse --git-path info)/<short-slug>-plan.md"`
-  when `.context/` is not gitignored (which resolves cleanly in both main checkouts and secondary
-  worktrees where `.git` is a file) so `git status` stays clean.
+- Use `.context/<short-slug>-plan.md` if `git check-ignore -q .context/` succeeds, otherwise
+  `"$(git rev-parse --git-path info)/<short-slug>-plan.md"`. Commit a spec only if requested
+  by the user or ticket. Keep review notes local in either case.
+- Start with the original user outcome and what would prove it. Update it when the user changes scope.
 - Record target files, entry symbols, the owning sibling test files and tiers to extend, the shape
   of each edit, and **every applicable repo-specific design/audit skill, codegen command, test
   rule, and non-CI live check from `AGENTS.md` / `CLAUDE.md`**.
@@ -198,16 +198,23 @@ Write a concise **git-untracked scope-anchor plan** before editing production fi
    prompts/evals, or transport/SDK packages underneath live connections that PR CI mocks or skips,
    run a targeted live pass against the real service locally. Check whether unexpected failures
    reproduce on `origin/<default-branch>` before chasing pre-existing noise.
-5. **Check the diff and design before pushing:** on high-risk or architecturally subtle diffs
-   (especially when no plan-level peer check ran or the implementation shifted significantly), run
-   `cross-review` when installed and external-model review is permitted (or an independent peer
-   subagent otherwise) before pushing. Whenever
-   pre-push or PR review surfaces repeated race/interaction bugs in the new code or pushes you
-   toward adding extra control channels, fallback paths, or state flags, pause patching one finding
-   at a time and check *why*: decide whether the problem genuinely calls for that fallback or guard,
-   or whether tangled responsibilities are causing the edge cases and a cleaner boundary eliminates
-   the whole class (pausing at a fork only if redesigning mid-PR changes user-facing behavior or
-   risk).
+5. **Review the whole solution before pushing.**
+   - For substantial, risky or subtle changes, get a fresh read-only review even if a peer
+     reviewed the plan. Use `cross-review` when installed and permitted, otherwise an authorized
+     independent subagent. If neither is available, review it yourself and disclose the gap.
+     Use the same options when revisiting the design below.
+   - Supply the agreed outcome, constraints, test evidence, review history and full task diff
+     against the target branch including pending edits. Share only authorized material. Redact
+     sensitive data and exclude unrelated edits. Ask what users gain, what gets harder
+     to recover from and what a simpler design could remove. Verify findings. This can be the
+     normal pre-push review. Repeat it for material redesigns.
+   - **Track review rounds in the untracked plan.** After each substantive local or PR round,
+     note the revision, user impact, decision, rationale, added complexity and open questions.
+     Group related issues. Reread before fixing new findings and on resume.
+   - When findings recur around one behavior or a fix adds a fallback or extra state, pause
+     patching. Have a fresh reviewer examine the combined fixes for a common cause and a
+     design that eliminates it. Reuse a review that already answers this. Fix material defects
+     and remove unnecessary safeguards within the agreed scope.
 6. **Handle issue trailers and follow-ups cleanly:**
    - **When a tracker issue or error-tracker alert ID applies** (including Sentry short IDs even
      without a tracker ticket): use closing syntax (`Fixes: <ID>` or `Fixes #<num>` per repo
@@ -226,34 +233,24 @@ Write a concise **git-untracked scope-anchor plan** before editing production fi
 
 ## 5. Ship to merge-ready
 
-Push the branch, open or reuse one pull request, and shepherd CI, preview checks, and review
-feedback until the current head is mergeable, required checks pass, and every review thread is
-settled:
+Push the branch, open or reuse one PR, and monitor CI, previews and reviews until a clean pass
+on the current head with a mergeable PR, passing required checks and settled review threads.
+Delegate covered phases to supported repository skills (such as `ship-pr`,
+`create-pr` or `monitor-pr`). For uncovered phases use the
+[standalone workflow](references/github-pr-workflow.md) for PR creation, feedback collection,
+replies, thread resolution, CI reruns and bounded polling. Use native one-shot timers when
+available. Work without a placeholder ticket unless the repository requires one.
 
-- **Default standalone GitHub PR workflow:** read
-  [`references/github-pr-workflow.md`](references/github-pr-workflow.md) and execute its
-  create-or-reuse, four-surface feedback collection, shell-safe reply, GraphQL thread-resolution, CI
-  rerun, and bounded-polling workflow until one clean pass completes on the current head SHA.
-- **Repository-specific PR skills (when present in the target repository and supported by your
-  current agent harness):** delegate each phase an installed repository skill covers — for example
-  an end-to-end shipping skill (such as `ship-pr` when supported in your harness), or separate
-  PR-creation and review-response skills (such as `create-pr` plus `monitor-pr` or
-  `git-respond-to-review`, driving polling with native one-shot `schedule` timers when no
-  harness-compatible monitor skill exists) — and fall back to
-  [`references/github-pr-workflow.md`](references/github-pr-workflow.md) for any phase not covered
-  by an installed skill. When working without a tracker ticket, proceed without creating a
-  placeholder issue unless repository instructions require one.
-
-During each review pass, use the scope-anchor plan and any repo review guidance (`REVIEW.md` or
-companion skills).
+Apply Step 4.5 and repo review guidance throughout either workflow. Pass the plan path to
+delegated monitors and bring their decisions back into the same history. Retain the reasoning
+across revisions and recheck findings and checks on the current code.
 
 - **Verify the finding.** Check every human and bot comment against current callers, safeguards
   and tests. Reply to out-of-scope or disproved claims with the evidence. Distinguish merge
   blockers from advisory suggestions, including those on an approved review.
 - **Weigh the remedy separately.** For a reachable failure, compare how often it happens, who
   it affects and how users recover with and without the change. Consider new failure modes and
-  the cumulative cost of persistent state and coordination across rounds. Apply Step 4.5 when
-  repeated findings point to a design problem.
+  the cumulative cost of persistent state and coordination across rounds.
 - **Fix material defects** even when raised as suggestions. If the proposed remedy makes recovery
   worse, find a better fix for the underlying regression, security risk or broken requirement.
   Add requested tests that catch realistic uncovered regressions. Cite existing coverage when
@@ -270,12 +267,20 @@ companion skills).
   conflicts, re-run proportional checks (syncing dependencies first if lockfiles/manifests
   changed), and push.
 
-Before presenting the final report:
+Before recommending a merge or saying only approval remains, even after a delegated review:
 
 - **Run mechanical preview/browser/CLI checks yourself** (including any testable gap you would
   otherwise list as a post-merge risk), confirm any automated preview/E2E check actually exercised
   the changed path before counting its pass as coverage, and verify any bot warning or checkable
   production/telemetry doubt so you never pass unverified doubts to the human.
+- **What happens if this deploys now?** When configuration or rollout order matters, trace who
+  can reach the change and what they experience. Verify target settings and dependencies using
+  authorized read-only evidence. Preview success proves only the preview setup.
+  - If a path would break, fix it within scope and reverify. If blocked, report **not ready**,
+    what would break and who can meet the prerequisite. Ask for access if missing evidence
+    prevents a safe call.
+  - An intentional staged release can ship if you verify the feature stays gated and existing
+    behavior remains safe. Explain what ships now and what enables it later.
 
 Stop at the merge boundary and present a concise five-part ready-to-merge report in plain everyday
 English — scaled to the size of the change, grouping minor review items rather than narrating every
@@ -290,12 +295,9 @@ bot comment, test count, or touched file:
    (confirming the target environment's required integrations and test data are live) plus plain
    steps verified against current UI labels in code or the browser.
 3. **Review findings:** summarize substantive findings accepted vs. declined and why.
-4. **Risks to watch after merge:** write `"None."` unless a realistic failure mode **cannot** be
-   tested before merge — such as a cross-service deploy-order window, an external integration no
-   test environment connects to, or first-time production traffic on a newly unblocked downstream
-   path — in which case state concretely what could break for a user and why pre-merge testing
-   could not cover it. Never pad this section with checks you could run pre-merge, generic "watch
-   error logs" advice, test-environment trivia where nothing changed could fail, intended behavior
-   changes (put in `1`), or pre-existing bugs (put in `5`).
+4. **Risks to watch after merge:** write `"None."` unless a realistic risk remains after the
+   deployment check. Explain who could be affected and why pre-merge testing cannot cover it.
+   Known rollout blockers prevent a merge recommendation. Put intended changes in part 1 and
+   pre-existing bugs in part 5.
 5. **Follow-up items:** list any follow-up or deferred issues/items with a plain summary, priority,
    and backlog/triage placement when tracked (or `"None."`).
