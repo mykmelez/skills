@@ -42,7 +42,7 @@ Execute this workflow in Step 5 of `tackle` for pull request creation, feedback 
 
 ## 2. Reconstruct complete PR state on every pass
 
-Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, discard check and review results from earlier commits and evaluate the new head fresh.
+Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, recheck approvals, findings and checks on the new head. Keep the design history in the untracked plan as described in Step 4.5.
 
 1. **Fetch PR status, mergeability, and checks:**
    ```bash
@@ -93,7 +93,7 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
 
 2. **Verify and review locally before pushing fixes:**
    - Commit verified fixes as new descriptive commits (never `--amend` or `--force`).
-   - Run proportional repository verification, and inspect the complete unpushed diff (`git diff origin/<branch>..HEAD`, running `cross-review` when subtle or high-risk) before pushing once per fix batch.
+   - Run proportional verification and inspect all unpushed fixes (`git diff origin/<branch>..HEAD`). Apply Step 4.5 to the whole solution before pushing once per fix batch.
 
 3. **Post shell-safe replies and resolve settled threads:**
    - **Inline thread reply** (`in_reply_to` must be a typed integer — the root comment's `databaseId` — never string `-f`):
@@ -132,8 +132,8 @@ Record `headRefOid` at the start of each pass. Whenever `headRefOid` changes, di
 
 - **Wait cleanly between passes:** Use your agent harness's native one-shot timer or scheduler (`schedule` in Antigravity, `/loop` or `CronCreate` in Claude Code) or a bounded tracked wait (`gh pr checks <num> --watch` or a 60–180s backoff interval) rather than tight `sleep` loops — always invoke the timer or wait tool in the same turn rather than only stating in prose that you will check back. Cancel any active timers or recurring schedules before returning your final report.
 - **Three-attempt blocker cap:** If the same CI failure, permission block, or review gate makes no progress after three attempts, stop looping and report the exact blocker plus the human action needed to unblock it.
-- **Waiting for approval:** When only a required approval or a review you cannot dismiss remains, report the outstanding decision and stop.
-- **Merge-ready completion criterion:** Exit the loop and proceed to the final five-part report only after one complete pass on the **current** `headRefOid` confirms:
+- **Waiting for approval:** When only a required approval or a review you cannot dismiss remains, run the Step 5 handoff checks first. Report any deployment blocker along with the outstanding decision and stop.
+- **Merge-ready completion criterion:** A merge recommendation requires both the Step 5 handoff checks and a complete pass on the **current** `headRefOid` confirming:
   1. `state` is `"OPEN"` and `isDraft` is `false`,
   2. `mergeable` is `"MERGEABLE"` and `mergeStateStatus` has no merge-blocking check failure or conflict and `reviewDecision` is neither `"REVIEW_REQUIRED"` nor `"CHANGES_REQUESTED"`,
   3. every required check in `statusCheckRollup` passed on `headRefOid`, and
